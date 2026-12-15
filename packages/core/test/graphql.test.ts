@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as S from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import { describe, expect, test } from "vitest";
 import {
   GqlTransport,
@@ -16,6 +19,7 @@ import {
   errorSpec,
   listField,
   objectField,
+  parseRetryAfterSeconds,
   root,
   rootConnection,
   rootLeaf,
@@ -26,6 +30,7 @@ import {
   type TypeMeta,
 } from "../src/graphql.ts";
 import { Query } from "../src/query.ts";
+import { serverRetryHintCapLayer } from "../src/retry.ts";
 
 type UserRow = {
   email: string;
@@ -556,6 +561,183 @@ describe("malformed responses fail with typed errors", () => {
     expect(error).toBeInstanceOf(UnknownGraphQLError);
     expect((error as UnknownGraphQLError).path).toEqual(["ping", 0]);
     expect((error as UnknownGraphQLError).locations).toEqual([{ line: 1, column: 2 }]);
+  });
+});
+
+describe("query retries honor Retry-After and core server retry hint cap", () => {
+  class RateLimited extends S.TaggedError<RateLimited>()("RateLimited", errorFields) {}
+  const errors = [
+    errorSpec(RateLimited, "RateLimited", [{ code: "RATE_LIMITED" }], {
+      retryable: true,
+      global: true,
+    }),
+  ];
+
+  test("waits out Retry-After within the 60s default cap for classified GraphQL errors", async () => {
+    let calls = 0;
+    const layer = Layer.succeed(GqlTransport, {
+      execute: () =>
+        Effect.sync(() => {
+          calls++;
+          if (calls === 1) {
+            return {
+              data: null,
+              errors: [{ message: "slow down", extensions: { code: "RATE_LIMITED" } }],
+              status: 429,
+              headers: { "retry-after": "5" },
+            };
+          }
+          return { data: { ping: true } };
+        }),
+    });
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const fiber = yield* Effect.forkChild(
+          Query.fn(() => rootLeaf<boolean>("query", "ping", false, {}, {}, errors))(),
+        );
+        yield* TestClock.adjust(Duration.millis(4999));
+        expect(calls).toBe(1);
+        yield* TestClock.adjust(Duration.millis(1));
+        return yield* Fiber.join(fiber);
+      }).pipe(Effect.provide(Layer.mergeAll(layer, TestClock.layer()))),
+    );
+    expect(result).toBe(true);
+    expect(calls).toBe(2);
+  });
+
+  test("waits out Retry-After within the 60s default cap for GraphQLTransportError", async () => {
+    let calls = 0;
+    const layer = Layer.succeed(GqlTransport, {
+      execute: () =>
+        Effect.suspend(() => {
+          calls++;
+          if (calls === 1) {
+            return Effect.fail(
+              new GraphQLTransportError({
+                message: "HTTP 429 returned a non-GraphQL response",
+                status: 429,
+                retryAfter: 45,
+              }),
+            );
+          }
+          return Effect.succeed({ data: { ping: true } });
+        }),
+    });
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const fiber = yield* Effect.forkChild(
+          Query.fn(() => rootLeaf<boolean>("query", "ping", false, {}, {}, errors))(),
+        );
+        yield* TestClock.adjust(Duration.millis(44_999));
+        expect(calls).toBe(1);
+        yield* TestClock.adjust(Duration.millis(1));
+        return yield* Fiber.join(fiber);
+      }).pipe(Effect.provide(Layer.mergeAll(layer, TestClock.layer()))),
+    );
+    expect(result).toBe(true);
+    expect(calls).toBe(2);
+  });
+
+  test("fails at once when Retry-After exceeds the 60s default cap and parses HTTP-date headers", async () => {
+    let longCalls = 0;
+    const longLayer = Layer.succeed(GqlTransport, {
+      execute: () =>
+        Effect.sync(() => {
+          longCalls++;
+          return {
+            data: null,
+            errors: [{ message: "hourly limit reached", extensions: { code: "RATE_LIMITED" } }],
+            status: 429,
+            headers: { "retry-after": "120" },
+          };
+        }),
+    });
+    const longError = await Effect.runPromise(
+      Query.fn(() => rootLeaf<boolean>("query", "ping", false, {}, {}, errors))().pipe(
+        Effect.flip,
+        Effect.provide(longLayer),
+      ),
+    );
+    expect(longError._tag).toBe("RateLimited");
+    expect(longError).toMatchObject({ retryAfter: 120 });
+    expect(longCalls).toBe(1);
+
+    let transportCalls = 0;
+    const transportLayer = Layer.succeed(GqlTransport, {
+      execute: () =>
+        Effect.suspend(() => {
+          transportCalls++;
+          return Effect.fail(
+            new GraphQLTransportError({
+              message: "HTTP 429",
+              status: 429,
+              retryAfter: 120,
+            }),
+          );
+        }),
+    });
+    const transportError = await Effect.runPromise(
+      Query.fn(() => rootLeaf<boolean>("query", "ping", false, {}, {}, errors))().pipe(
+        Effect.flip,
+        Effect.provide(transportLayer),
+      ),
+    );
+    expect(transportError).toBeInstanceOf(GraphQLTransportError);
+    expect(transportError).toMatchObject({ status: 429, retryAfter: 120 });
+    expect(transportCalls).toBe(1);
+
+    const futureDate = new Date(Date.now() + 90_000).toUTCString();
+    let dateCalls = 0;
+    const dateLayer = Layer.succeed(GqlTransport, {
+      execute: () =>
+        Effect.sync(() => {
+          dateCalls++;
+          return {
+            data: null,
+            errors: [{ message: "hourly limit reached", extensions: { code: "RATE_LIMITED" } }],
+            status: 429,
+            headers: { "retry-after": futureDate },
+          };
+        }),
+    });
+    const dateError = await Effect.runPromise(
+      Query.fn(() => rootLeaf<boolean>("query", "ping", false, {}, {}, errors))().pipe(
+        Effect.flip,
+        Effect.provide(dateLayer),
+      ),
+    );
+    expect(dateError._tag).toBe("RateLimited");
+    expect((dateError as { retryAfter?: number }).retryAfter).toBeGreaterThanOrEqual(85);
+    expect(dateCalls).toBe(1);
+  });
+
+  test("honors ServerRetryHintCapMs layer overrides", async () => {
+    let calls = 0;
+    const layer = Layer.succeed(GqlTransport, {
+      execute: () =>
+        Effect.sync(() => {
+          calls++;
+          return {
+            data: null,
+            errors: [{ message: "slow down", extensions: { code: "RATE_LIMITED" } }],
+            status: 429,
+            headers: { "retry-after": "15" },
+          };
+        }),
+    });
+    const error = await Effect.runPromise(
+      Query.fn(() => rootLeaf<boolean>("query", "ping", false, {}, {}, errors))().pipe(
+        Effect.flip,
+        Effect.provide(Layer.mergeAll(layer, serverRetryHintCapLayer(10_000))),
+      ),
+    );
+    expect(error._tag).toBe("RateLimited");
+    expect(error).toMatchObject({ retryAfter: 15 });
+    expect(calls).toBe(1);
+
+    expect(parseRetryAfterSeconds({ "retry-after": "7" })).toBe(7);
+    expect(parseRetryAfterSeconds({ "retry-after": "soon" })).toBeUndefined();
+    expect(parseRetryAfterSeconds(undefined)).toBeUndefined();
   });
 });
 
