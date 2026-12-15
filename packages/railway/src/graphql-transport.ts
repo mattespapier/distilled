@@ -9,6 +9,7 @@
 import {
   GqlTransport,
   GraphQLTransportError,
+  parseRetryAfterSeconds,
   type CompiledOperation,
   type RawGraphQLError,
 } from "@distilled.cloud/core/graphql";
@@ -23,9 +24,6 @@ import { Credentials } from "./credentials.ts";
 import { TELEMETRY } from "./graphql-telemetry.ts";
 
 export type GraphQLRequirements = Credentials | HttpClient.HttpClient;
-
-const retryAfterSeconds = (header: string | undefined): number | undefined =>
-  header && /^\d+(\.\d+)?$/.test(header) ? Number(header) : undefined;
 
 export const GraphQLLive = /*@__PURE__*/ Layer.succeed(GqlTransport, {
   execute: (request: CompiledOperation) =>
@@ -68,7 +66,7 @@ export const GraphQLLive = /*@__PURE__*/ Layer.succeed(GqlTransport, {
         ),
       );
       const status = response.status;
-      const retryAfter = retryAfterSeconds(response.headers["retry-after"]);
+      const retryAfter = parseRetryAfterSeconds(response.headers);
       const text = yield* response.text.pipe(
         Effect.mapError(
           (cause) =>
