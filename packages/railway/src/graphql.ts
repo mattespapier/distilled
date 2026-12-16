@@ -55,6 +55,17 @@ const RailwayForbiddenSpec: ErrorSpec<RailwayForbidden> = errorSpec(
   { global: true },
 );
 
+/** Another Railway config partial owns this IaC address, so the change is refused. Release or transfer the address first. */
+export class RailwayIacPartialConflict extends S.TaggedError<RailwayIacPartialConflict>()(
+  "RailwayIacPartialConflict",
+  errorFields,
+).pipe(Category.withConflictError) {}
+const RailwayIacPartialConflictSpec: ErrorSpec<RailwayIacPartialConflict> = errorSpec(
+  RailwayIacPartialConflict,
+  "RailwayIacPartialConflict",
+  [{ messageIncludes: "already managed by partial" }],
+);
+
 /** Railway resolver failed internally. */
 export class RailwayInternalError extends S.TaggedError<RailwayInternalError>()(
   "RailwayInternalError",
@@ -291,6 +302,17 @@ const RailwayServiceInstanceNotFoundSpec: ErrorSpec<RailwayServiceInstanceNotFou
   { retryable: true },
 );
 
+/** The environment changed after the caller read its configEtag, so Railway refused a write sent with that etag as baseConfigEtag. Read the environment again and decide again before retrying with the new etag. */
+export class RailwayStaleEnvironmentBase extends S.TaggedError<RailwayStaleEnvironmentBase>()(
+  "RailwayStaleEnvironmentBase",
+  errorFields,
+).pipe(Category.withConflictError) {}
+const RailwayStaleEnvironmentBaseSpec: ErrorSpec<RailwayStaleEnvironmentBase> = errorSpec(
+  RailwayStaleEnvironmentBase,
+  "RailwayStaleEnvironmentBase",
+  [{ code: "STALE_ENVIRONMENT_BASE" }],
+);
+
 /** Authentication token missing or rejected. */
 export class RailwayUnauthenticated extends S.TaggedError<RailwayUnauthenticated>()(
   "RailwayUnauthenticated",
@@ -374,6 +396,7 @@ export type RailwayError =
   | RailwayBucketCredentialsNotReady
   | RailwayCustomDomainCreateFailed
   | RailwayForbidden
+  | RailwayIacPartialConflict
   | RailwayInternalError
   | RailwayInvalidServiceName
   | RailwayLoginSessionNotFound
@@ -389,6 +412,7 @@ export type RailwayError =
   | RailwayServiceDomainCreateFailed
   | RailwayServiceHasVolume
   | RailwayServiceInstanceNotFound
+  | RailwayStaleEnvironmentBase
   | RailwayUnauthenticated
   | RailwayValidationError
   | RailwayVolumeBackupDeletionInProgress
@@ -15694,7 +15718,10 @@ export const Railway = {
     readonly baseConfigEtag?: string | null | undefined;
     readonly commitMessage?: string | null | undefined;
     readonly waitForCompletion?: boolean | null | undefined;
-  }): Query<ChangeSetApplyResult, RailwayGlobalError> =>
+  }): Query<
+    ChangeSetApplyResult,
+    RailwayIacPartialConflict | RailwayStaleEnvironmentBase | RailwayGlobalError
+  > =>
     root(
       "mutation",
       "environmentApplyChangeSet",
@@ -15707,7 +15734,7 @@ export const Railway = {
         input: "JSON!",
         waitForCompletion: "Boolean",
       },
-      globalErrors,
+      [RailwayIacPartialConflictSpec, RailwayStaleEnvironmentBaseSpec, ...globalErrors],
     ),
   environmentClearanceDefaultUpdate: (args: {
     readonly input: EnvironmentClearanceDefaultUpdateInput;
@@ -15751,7 +15778,7 @@ export const Railway = {
     readonly partial: string;
     readonly baseConfigEtag?: string | null | undefined;
     readonly resources?: ReadonlyArray<string> | null | undefined;
-  }): Query<IacPartialOwnershipResult, RailwayGlobalError> =>
+  }): Query<IacPartialOwnershipResult, RailwayStaleEnvironmentBase | RailwayGlobalError> =>
     root(
       "mutation",
       "environmentIacPartialRelease",
@@ -15763,7 +15790,7 @@ export const Railway = {
         partial: "String!",
         resources: "[String!]",
       },
-      globalErrors,
+      [RailwayStaleEnvironmentBaseSpec, ...globalErrors],
     ),
   environmentIacPartialTransfer: (args: {
     readonly environmentId: string;
@@ -15771,7 +15798,7 @@ export const Railway = {
     readonly toPartial: string;
     readonly baseConfigEtag?: string | null | undefined;
     readonly resources?: ReadonlyArray<string> | null | undefined;
-  }): Query<IacPartialOwnershipResult, RailwayGlobalError> =>
+  }): Query<IacPartialOwnershipResult, RailwayStaleEnvironmentBase | RailwayGlobalError> =>
     root(
       "mutation",
       "environmentIacPartialTransfer",
@@ -15784,7 +15811,7 @@ export const Railway = {
         resources: "[String!]",
         toPartial: "String!",
       },
-      globalErrors,
+      [RailwayStaleEnvironmentBaseSpec, ...globalErrors],
     ),
   environmentPatchCommit: (args: {
     readonly environmentId: string;
