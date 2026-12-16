@@ -12,6 +12,7 @@ import {
   scalarField,
   type ErrorSpec,
   type FieldWithArgs,
+  type OpaqueScalar,
   type Query,
   type TypeMeta,
 } from "@distilled.cloud/core/graphql";
@@ -3418,7 +3419,7 @@ export interface Environment {
   readonly deletedAt: string | null;
   readonly deployments: ReadonlyArray<Deployment>;
   readonly deploymentTriggers: ReadonlyArray<DeploymentTrigger>;
-  readonly iacPartials: unknown | null;
+  readonly iacPartials: OpaqueScalar<Readonly<Record<string, string>>> | null;
   readonly id: string;
   readonly isEphemeral: boolean;
   readonly meta: EnvironmentMeta | null;
@@ -3726,7 +3727,7 @@ export interface HttpMetricsSample {
 
 export interface IacPartialOwnershipResult {
   readonly affectedResources: ReadonlyArray<string>;
-  readonly iacPartials: unknown;
+  readonly iacPartials: OpaqueScalar<Readonly<Record<string, string>>>;
 }
 
 export interface Incident {
