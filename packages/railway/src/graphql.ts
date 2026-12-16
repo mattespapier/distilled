@@ -1306,7 +1306,7 @@ export interface CloudAgentCreateInput {
   readonly name?: string | null | undefined;
   readonly region?: string | null | undefined;
   readonly source?: CloudAgentSourceInput | null | undefined;
-  readonly variables?: unknown | null | undefined;
+  readonly variables?: Redacted.Redacted<unknown> | null | undefined;
 }
 
 /** A chat client's timings for one flow (opening, resuming or starting a chat). Backboard emits only the flows, phases and tag values it defines. */
@@ -1421,7 +1421,7 @@ export interface CloudAgentTaskRespondInput {
 }
 
 export interface CreateNotificationRuleInput {
-  readonly channelConfigs: ReadonlyArray<unknown>;
+  readonly channelConfigs: ReadonlyArray<Redacted.Redacted<unknown>>;
   readonly ephemeralEnvironments?: boolean | null | undefined;
   readonly eventTypes: ReadonlyArray<string>;
   readonly projectId?: string | null | undefined;
@@ -1673,7 +1673,7 @@ export interface JobApplicationCreateInput {
 }
 
 export interface LoginSessionAuthInput {
-  readonly code: string;
+  readonly code: Redacted.Redacted<string>;
   readonly hostname?: string | null | undefined;
 }
 
@@ -1977,8 +1977,8 @@ export interface RailwayDomainUpdateInput {
 }
 
 export interface RecoveryCodeValidateInput {
-  readonly code: string;
-  readonly twoFactorLinkingKey?: string | null | undefined;
+  readonly code: Redacted.Redacted<string>;
+  readonly twoFactorLinkingKey?: Redacted.Redacted<string> | null | undefined;
 }
 
 export interface ReferralInfoUpdateInput {
@@ -2329,11 +2329,11 @@ export interface TwoFactorInfoCreateInput {
 
 export interface TwoFactorInfoValidateInput {
   readonly token: Redacted.Redacted<string>;
-  readonly twoFactorLinkingKey?: string | null | undefined;
+  readonly twoFactorLinkingKey?: Redacted.Redacted<string> | null | undefined;
 }
 
 export interface UpdateNotificationRuleInput {
-  readonly channelConfigs?: ReadonlyArray<unknown> | null | undefined;
+  readonly channelConfigs?: ReadonlyArray<Redacted.Redacted<unknown>> | null | undefined;
   readonly ephemeralEnvironments?: boolean | null | undefined;
   readonly eventTypes?: ReadonlyArray<string> | null | undefined;
   readonly severities?:
@@ -2441,7 +2441,7 @@ export interface VolumeUpdateInput {
 
 export interface WebhookHeaderInput {
   readonly name: string;
-  readonly value: string;
+  readonly value: Redacted.Redacted<string>;
 }
 
 export interface WorkspaceInviteCodeCreateInput {
@@ -2481,7 +2481,7 @@ export interface WorkspaceUpdateInput {
 }
 
 export interface WorkspaceUserInviteInput {
-  readonly code: string;
+  readonly code: Redacted.Redacted<string>;
   readonly email: string;
 }
 
@@ -13716,10 +13716,12 @@ export const Railway = {
       },
       globalErrors,
     ),
-  inviteCode: (args: { readonly code: string }): Query<InviteCode, RailwayGlobalError> =>
+  inviteCode: (args: {
+    readonly code: Redacted.Redacted<string>;
+  }): Query<InviteCode, RailwayGlobalError> =>
     root("query", "inviteCode", InviteCode, args, { code: "String!" }, globalErrors),
   loginSessionOrigin: (args: {
-    readonly code: string;
+    readonly code: Redacted.Redacted<string>;
   }): Query<LoginSessionOrigin | null, RailwayGlobalError> =>
     root(
       "query",
@@ -14032,7 +14034,7 @@ export const Railway = {
       globalErrors,
     ),
   projectInvitation: (args: {
-    readonly code: string;
+    readonly code: Redacted.Redacted<string>;
   }): Query<InviteCode | ProjectInvitation, RailwayGlobalError> =>
     rootLeaf("query", "projectInvitation", false, args, { code: "String!" }, globalErrors),
   projectInvitations: (args: {
@@ -14554,7 +14556,9 @@ export const Railway = {
       { after: "String", before: "String", first: "Int", last: "Int", workspaceId: "String" },
       globalErrors,
     ),
-  sshSignupInfo: (args: { readonly code: string }): Query<SSHSignupInfo, RailwayGlobalError> =>
+  sshSignupInfo: (args: {
+    readonly code: Redacted.Redacted<string>;
+  }): Query<SSHSignupInfo, RailwayGlobalError> =>
     root("query", "sshSignupInfo", SSHSignupInfo, args, { code: "String!" }, globalErrors),
   tcpProxies: (args: {
     readonly environmentId: string;
@@ -14932,7 +14936,9 @@ export const Railway = {
       { after: "String", before: "String", first: "Int", last: "Int", workspaceId: "String!" },
       globalErrors,
     ),
-  workspaceByCode: (args: { readonly code: string }): Query<Workspace, RailwayGlobalError> =>
+  workspaceByCode: (args: {
+    readonly code: Redacted.Redacted<string>;
+  }): Query<Workspace, RailwayGlobalError> =>
     root("query", "workspaceByCode", Workspace, args, { code: "String!" }, globalErrors),
   workspaceIdentityProviders: (args: {
     readonly workspaceId: string;
@@ -15324,7 +15330,7 @@ export const Railway = {
     readonly name?: string | null | undefined;
     readonly prompt?: string | null | undefined;
     readonly sessionId?: string | null | undefined;
-    readonly variables?: unknown | null | undefined;
+    readonly variables?: Redacted.Redacted<unknown> | null | undefined;
   }): Query<CloudAgent, RailwayGlobalError> =>
     root(
       "mutation",
@@ -15736,7 +15742,9 @@ export const Railway = {
     ),
   emailChangeCancel: (): Query<boolean, RailwayGlobalError> =>
     rootLeaf("mutation", "emailChangeCancel", false, undefined, undefined, globalErrors),
-  emailChangeConfirm: (args: { readonly nonce: string }): Query<boolean, RailwayGlobalError> =>
+  emailChangeConfirm: (args: {
+    readonly nonce: Redacted.Redacted<string>;
+  }): Query<boolean, RailwayGlobalError> =>
     rootLeaf("mutation", "emailChangeConfirm", false, args, { nonce: "String!" }, globalErrors),
   emailChangeInitiate: (args: { readonly newEmail: string }): Query<boolean, RailwayGlobalError> =>
     rootLeaf("mutation", "emailChangeInitiate", false, args, { newEmail: "String!" }, globalErrors),
@@ -16035,7 +16043,9 @@ export const Railway = {
       { input: "GitHubRepoUpdateInput!" },
       globalErrors,
     ),
-  inviteCodeUse: (args: { readonly code: string }): Query<Project, RailwayGlobalError> =>
+  inviteCodeUse: (args: {
+    readonly code: Redacted.Redacted<string>;
+  }): Query<Project, RailwayGlobalError> =>
     root("mutation", "inviteCodeUse", Project, args, { code: "String!" }, globalErrors),
   jobApplicationCreate: (args: {
     readonly input: JobApplicationCreateInput;
@@ -16057,14 +16067,14 @@ export const Railway = {
       ...globalErrors,
     ]),
   loginSessionCancel: (args: {
-    readonly code: string;
+    readonly code: Redacted.Redacted<string>;
   }): Query<boolean, RailwayNotFound | RailwayGlobalError> =>
     rootLeaf("mutation", "loginSessionCancel", false, args, { code: "String!" }, [
       RailwayNotFoundSpec,
       ...globalErrors,
     ]),
   loginSessionConsume: (args: {
-    readonly code: string;
+    readonly code: Redacted.Redacted<string>;
   }): Query<
     Redacted.Redacted<string> | null,
     RailwayLoginSessionNotFound | RailwayNotFound | RailwayGlobalError
@@ -16081,7 +16091,7 @@ export const Railway = {
   loginSessionCreate: (): Query<string, RailwayGlobalError> =>
     rootLeaf("mutation", "loginSessionCreate", false, undefined, undefined, globalErrors),
   loginSessionVerify: (args: {
-    readonly code: string;
+    readonly code: Redacted.Redacted<string>;
   }): Query<boolean, RailwayNotFound | RailwayGlobalError> =>
     rootLeaf("mutation", "loginSessionVerify", false, args, { code: "String!" }, [
       RailwayNotFoundSpec,
@@ -16291,7 +16301,7 @@ export const Railway = {
       globalErrors,
     ),
   projectInvitationAccept: (args: {
-    readonly code: string;
+    readonly code: Redacted.Redacted<string>;
   }): Query<ProjectPermission, RailwayGlobalError> =>
     root(
       "mutation",
@@ -17121,7 +17131,7 @@ export const Railway = {
   sshPublicKeyDelete: (args: { readonly id: string }): Query<boolean, RailwayGlobalError> =>
     rootLeaf("mutation", "sshPublicKeyDelete", false, args, { id: "String!" }, globalErrors),
   sshSignupApprove: (args: {
-    readonly code: string;
+    readonly code: Redacted.Redacted<string>;
     readonly workspaceId?: string | null | undefined;
   }): Query<boolean, RailwayGlobalError> =>
     rootLeaf(
@@ -17617,7 +17627,9 @@ export const Railway = {
       globalErrors,
       { sensitive: true },
     ),
-  workspaceInviteCodeUse: (args: { readonly code: string }): Query<Workspace, RailwayGlobalError> =>
+  workspaceInviteCodeUse: (args: {
+    readonly code: Redacted.Redacted<string>;
+  }): Query<Workspace, RailwayGlobalError> =>
     root("mutation", "workspaceInviteCodeUse", Workspace, args, { code: "String!" }, globalErrors),
   workspaceLeave: (args: { readonly id: string }): Query<boolean, RailwayGlobalError> =>
     rootLeaf("mutation", "workspaceLeave", false, args, { id: "String!" }, globalErrors),
