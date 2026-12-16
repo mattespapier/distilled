@@ -255,9 +255,8 @@ const RailwaySandboxCheckpointNotFoundSpec: ErrorSpec<RailwaySandboxCheckpointNo
   RailwaySandboxCheckpointNotFound,
   "RailwaySandboxCheckpointNotFound",
   [
-    { code: "INTERNAL_SERVER_ERROR", message: "Sandbox checkpoint not found" },
+    { message: "Sandbox checkpoint not found" },
     {
-      code: "INTERNAL_SERVER_ERROR",
       message:
         "Sandbox checkpoint not found. Build or capture it before creating a sandbox from it.",
     },
@@ -272,10 +271,10 @@ export class RailwaySandboxNotFound extends S.TaggedError<RailwaySandboxNotFound
 const RailwaySandboxNotFoundSpec: ErrorSpec<RailwaySandboxNotFound> = errorSpec(
   RailwaySandboxNotFound,
   "RailwaySandboxNotFound",
-  [{ code: "INTERNAL_SERVER_ERROR", message: "Sandbox not found" }],
+  [{ message: "Sandbox not found" }],
 );
 
-/** Invalid sandbox creation options. Live CPU and memory errors ended in 'at most 24 vCPU' and 'at most 24 GB'; the idle timeout range was 1 to 120 minutes. Match stable prefixes for workspace-dependent limits. The source-conflict message mentions checkpointName, but introspection exposes checkpoint restore only through template.name. */
+/** Invalid sandbox creation options. Live CPU and memory errors ended in 'at most 32 vCPU' and 'at most 32 GB'; idleTimeoutMinutes above 120 fails with 'between 1 and 120 minutes' (0 disables the idle timeout). Match stable prefixes/suffixes for workspace-dependent limits, image references, and region names. The source-conflict message mentions checkpointName, but introspection exposes checkpoint restore only through template.name. */
 export class RailwaySandboxValidationError extends S.TaggedError<RailwaySandboxValidationError>()(
   "RailwaySandboxValidationError",
   errorFields,
@@ -284,30 +283,24 @@ const RailwaySandboxValidationErrorSpec: ErrorSpec<RailwaySandboxValidationError
   RailwaySandboxValidationError,
   "RailwaySandboxValidationError",
   [
+    { message: "Provide at most one of image, checkpointName, template, or sourceSandboxId" },
+    { message: "Provide either template.name or template.instructions, not both" },
+    { messageIncludes: "cpu must be greater than 0 and at most " },
+    { messageIncludes: "memoryGB must be at least 0.000000001 GB (1 byte) and at most " },
+    { messageIncludes: "idleTimeoutMinutes must be between 1 and " },
+    { message: "Public domains require PRIVATE network isolation" },
+    { message: "publicDomains ports must be between 1 and 65535" },
     {
-      code: "INTERNAL_SERVER_ERROR",
-      message: "Provide at most one of checkpointName, template, or sourceSandboxId",
-    },
-    {
-      code: "INTERNAL_SERVER_ERROR",
-      message: "Provide either template.name or template.instructions, not both",
-    },
-    { code: "INTERNAL_SERVER_ERROR", messageIncludes: "cpu must be greater than 0 and at most " },
-    {
-      code: "INTERNAL_SERVER_ERROR",
-      messageIncludes: "memoryGB must be at least 0.000000001 GB (1 byte) and at most ",
-    },
-    { code: "INTERNAL_SERVER_ERROR", messageIncludes: "idleTimeoutMinutes must be between 1 and " },
-    { code: "INTERNAL_SERVER_ERROR", message: "Public domains require PRIVATE network isolation" },
-    { code: "INTERNAL_SERVER_ERROR", message: "publicDomains ports must be between 1 and 65535" },
-    {
-      code: "INTERNAL_SERVER_ERROR",
       message:
         "publicDomains prefixes must be lowercase DNS label fragments of at most 46 characters",
     },
-    { code: "INTERNAL_SERVER_ERROR", message: "publicDomains ports must be unique" },
-    { code: "INTERNAL_SERVER_ERROR", message: "publicDomains prefixes must be unique" },
-    { code: "INTERNAL_SERVER_ERROR", message: "publicDomains supports at most 10 domains" },
+    { message: "publicDomains ports must be unique" },
+    { message: "publicDomains prefixes must be unique" },
+    { message: "publicDomains supports at most 10 domains" },
+    { message: "registryCredentials can only be used with image" },
+    { message: "image must not be empty" },
+    { messageIncludes: " is not a valid image reference" },
+    { messageIncludes: " is not available for sandboxes." },
   ],
 );
 
