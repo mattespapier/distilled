@@ -3251,7 +3251,7 @@ export interface DNSRecords {
 export interface DatabasePasswordResetResponse {
   readonly newPassword: Redacted.Redacted<string>;
   readonly rotationInProgress: boolean | null;
-  readonly updatedVariables: Redacted.Redacted<unknown>;
+  readonly updatedVariables: Redacted.Redacted<Readonly<Record<string, string>>>;
 }
 
 export interface DatabasePasswordRotationProgress {
