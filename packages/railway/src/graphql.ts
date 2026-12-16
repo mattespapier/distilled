@@ -3112,7 +3112,7 @@ export interface DNSRecords {
 export interface DatabasePasswordResetResponse {
   readonly newPassword: string;
   readonly rotationInProgress: boolean | null;
-  readonly updatedVariables: unknown;
+  readonly updatedVariables: OpaqueScalar<Readonly<Record<string, string>>>;
 }
 
 export interface DatabasePasswordRotationProgress {
